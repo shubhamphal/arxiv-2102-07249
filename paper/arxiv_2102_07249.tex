@@ -1,0 +1,744 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[expansion=false]{microtype}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+
+\raggedbottom
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\leandecl}[3]{\texttt{#1} (\texttt{#2}, line~#3)}
+
+\title{Effectual Topological Complexity of Antipodal Spheres}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 55M30; Secondary 55N15, 55Q25, 55R25, 68T40.}
+\keywords{Effectual topological complexity, spheres, complex K-theory, Hopf invariant one.}
+
+\begin{document}
+
+\begin{abstract}
+Let $S^n \subset \mathbb{R}^{n+1}$ denote the unit Euclidean $n$-sphere with its antipodal
+involution $x \mapsto -x$ and orbit space $\mathbb{R}P^n = S^n / \{\pm 1\}$. The reduced effectual
+topological complexity $\mathrm{tc}^{\mathrm{eff},\mathbb{Z}_2}(S^n)$ is the least integer
+$r \ge 0$ for which $S^n \times \mathbb{R}P^n$ admits a cover by $r + 1$ open sets, each carrying a
+continuous path selector in $S^n$ that starts at the given point of $S^n$ and terminates in the
+given antipodal orbit. We prove unconditionally that for every integer $n \ge 1$, the invariant
+$\mathrm{tc}^{\mathrm{eff},\mathbb{Z}_2}(S^n)$ equals $n$ when $n \in \{1, 3, 7\}$ and $n + 1$ for
+all other $n \ge 1$. This settles the conjecture of Cadavid-Aguilar, Gonz\'alez, Guti\'errez, and
+Ipanaqu\'e-Zapata on the effectual topological complexity of antipodal spheres and characterizes
+$n \in \{1, 3, 7\}$ among all positive dimensions by the existence of an $(n + 1)$-set effectual
+motion planner on $S^n$. The entire proof, including topological complex $K$-theory, Adams
+operations, Bott periodicity, the Hopf invariant one theorem, smooth approximation and
+Borsuk--Ulam theory, the twisted four-fold smash obstruction, and explicit normed division algebra
+planners, is formalized from first principles in Lean with Mathlib using only standard foundational
+axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and main results}\label{sec:intro}
+
+Topological complexity was introduced by Farber~\cite{bib10} as a homotopy-theoretic measure of the
+discontinuity inherent in robot motion planning. For a path-connected space $X$ with free path
+space $PX = X^{[0, 1]}$, the reduced topological complexity $\mathrm{tc}(X)$ is the least integer
+$r \ge 0$ such that $X \times X$ is covered by $r + 1$ open subsets on each of which the endpoint
+fibration $e_X : PX \to X \times X$, $e_X(\gamma) = (\gamma(0), \gamma(1))$, admits a continuous
+local section. For spheres, Farber~\cite{bib10} showed that $\mathrm{tc}(S^n) = 1$ for odd $n$ and
+$\mathrm{tc}(S^n) = 2$ for even $n \ge 2$, while for real projective spaces Farber, Tabachnikov,
+and Yuzvinsky~\cite{bib11} linked $\mathrm{tc}(\mathbb{R}P^n)$ to the immersion dimension of
+$\mathbb{R}P^n$ and obtained $\mathrm{tc}(\mathbb{R}P^n) = n$ for $n \in \{1, 3, 7\}$.
+
+When a finite group $G$ acts on $X$, symmetry can be exploited to reduce the required number of
+motion-planning domains. B\l{}aszczyk and Kaluba~\cite{bib5} introduced effective topological complexity and
+computed the reduced invariant $\mathrm{tc}^{\mathbb{Z}_2, 2}(S^n) = 1$ for every antipodal sphere
+$S^n$ with $n \ge 1$. Subsequently, N. Cadavid-Aguilar, J.~Gonz\'alez, B.~Guti\'errez, and
+C.~A. Ipanaqu\'e-Zapata~\cite{bib9} introduced \emph{effectual topological complexity} as a $G$-equivariant
+homotopy invariant interpolating between the effective topological complexity of $(X, G)$ and the
+ordinary topological complexity of the orbit space $X / G$. Writing $q : X \to X / G$ for the
+orbit projection and $\varepsilon_{X,G} : PX \to X \times (X / G)$ for the effectual evaluation
+fibration $\varepsilon_{X,G}(\gamma) = (\gamma(0), q(\gamma(1)))$, the reduced effectual
+topological complexity $\mathrm{tc}^{\mathrm{eff},G}(X)$ is the least integer $r \ge 0$ such that
+$X \times (X / G)$ admits a cover by $r + 1$ open subsets $U_0, \ldots, U_r$, each supporting a
+continuous map $H_i : U_i \times~[0, 1] \to X$ with
+\begin{equation}\label{eq:1}
+H_i((x, \bar{y}), 0) = x, \qquad q(H_i((x, \bar{y}), 1)) = \bar{y}
+\qquad ((x, \bar{y}) \in U_i).
+\end{equation}
+Following~\cite{bib9}, Section~2, both this paper and the formalization \texttt{Arxiv210207249.lean} use the
+reduced sectional-category convention with open sets indexed by $\{0, 1, \ldots, r\}$, so that an
+invariant value $r$ corresponds to $r + 1$ open domains (the unreduced count used in~\cite{bib10,bib11} is
+therefore $\mathrm{tc}^{\mathrm{eff},G}(X) + 1$).
+
+For $X = S^n = \{x \in \mathbb{R}^{n+1} : \|x\| = 1\}$ with $G = \mathbb{Z}_2$ acting by the
+antipodal map $x \mapsto -x$ and $S^n / \mathbb{Z}_2 = \mathbb{R}P^n$, call a cover $(U_i, H_i)$ of
+size $r + 1$ satisfying \eqref{eq:1} an \emph{$(r + 1)$-set effectual planner} on $S^n$. In~\cite{bib9}, Section~1 and
+Section~5, the authors recorded the bounds
+$n \le \mathrm{tc}^{\mathrm{eff},\mathbb{Z}_2}(S^n) \le n + 1$ via explicit $(n + 2)$-set planners
+for all $n \ge 1$ and $(n + 1)$-set planners for the parallelizable spheres $n \in \{1, 3, 7\}$
+(giving $\mathrm{tc}^{\mathrm{eff},\mathbb{Z}_2}(S^n) = n$ for $n \in \{1, 3, 7\}$, while
+$\mathrm{tc}^{\mathrm{eff},\mathbb{Z}_2}(S^n) = n + 1$ for even $n \ge 2$ is immediate), and
+conjectured that equality $\mathrm{tc}^{\mathrm{eff},\mathbb{Z}_2}(S^n) = n$ holds only in the
+Hopf invariant one dimensions $n \in \{1, 3, 7\}$, thereby recasting the
+classical Hopf invariant one problem of Adams~\cite{bib1}, Bott and Milnor~\cite{bib8}, Kervaire~\cite{bib12}, and
+Milnor~\cite{bib13} in terms of symmetric motion planning. Our main theorem resolves this conjecture in
+the affirmative for all $n \ge 1$.
+
+\begin{theorem}\label{thm:main}
+For every integer $n \ge 1$, the set of integers $r \ge 0$ for which $S^n$
+admits an $(r + 1)$-set effectual motion planner has least element
+\begin{equation}\label{eq:2}
+\mathrm{tc}^{\mathrm{eff},\mathbb{Z}_2}(S^n) =
+\begin{cases}
+n & \text{if } n \in \{1, 3, 7\}, \\
+n + 1 & \text{if } n \ge 1 \text{ and } n \notin \{1, 3, 7\}.
+\end{cases}
+\end{equation}
+\end{theorem}
+
+As an immediate companion characterization, we isolate the exact critical threshold $r = n$.
+
+\begin{theorem}\label{thm:char}
+Let $n \ge 1$ be an integer. Then $S^n$ admits an $(n + 1)$-set effectual motion
+planner if and only if $n \in \{1, 3, 7\}$.
+\end{theorem}
+
+The proof avoids singular cohomology, Steenrod operations, and spectral sequences altogether.
+Instead, inspired by the complex $K$-theoretic method of Adams and Atiyah~\cite{bib2}, Atiyah~\cite{bib3},
+Atiyah and Bott~\cite{bib4}, Bott~\cite{bib7}, and Swan~\cite{bib15}, we build topological complex $K$-theory $K(X)$ with
+its cyclic-tensor Adams operations $\psi^2$ and $\psi^3$ from scratch via continuous complex
+idempotent matrix families, and combine it with a direct $K$-theoretic twisted four-fold smash
+obstruction on $(S^{2m-1} \times S^1)^2$ that translates an odd-dimensional $(2m)$-set effectual
+planner into a continuous map $g : S^{2m-1} \times S^{2m-1} \to S^{2m-1}$ of odd suspended
+bidegree, forcing $m \in \{1, 2, 4\}$ and hence $n = 2m - 1 \in \{1, 3, 7\}$.
+
+\subsection{Proof architecture}\label{subsec:arch}
+
+\begin{enumerate}\renewcommand{\labelenumi}{\textup{(\arabic{enumi})}}
+\item \emph{Idempotent complex $K$-theory and relative exactness (Section~2).} For every compact Hausdorff
+space $X$, we construct the commutative ring $K(X)$ from continuous idempotent complex matrix
+families following Swan~\cite{bib15}, prove homotopy invariance, identify $K(\mathrm{pt}) \cong
+\mathbb{Z}$ via matrix trace, and establish the relative exact sequence
+$\widetilde{K}(X / A) \to K(X) \to K(A)$ via Tietze matrix extension and Whitehead doubling.
+\item \emph{Cyclic-tensor Adams operations (Section~3).} Following Atiyah~\cite{bib3}, for every prime $p$ we
+define $\psi^p : K(X) \to K(X)$ as the virtual difference of trivial and primitive
+$\mathbb{Z}/p\mathbb{Z}$ isotypic summands inside the $p$-fold Kronecker power, proving
+additivity by prime-orbit cancellation, congruence $\psi^2(x) \equiv x^2 \pmod{2}$, the line
+bundle law $\psi^p([L]) = [L]^p$, and commutativity $\psi^2 \circ \psi^3 = \psi^3 \circ \psi^2$
+via the Chinese remainder decomposition of $\mathbb{Z}/6\mathbb{Z}$.
+\item \emph{Bott periodicity and sphere $K$-theory (Section~4).} Using Stone--Weierstrass Laurent
+approximation, Cauchy contour projections, Atiyah--Bott polynomial linearization~\cite{bib4}, and
+explicit Swan clutching over $S^2$, we prove that $K(X) \otimes K(S^2) \to K(X \times S^2)$ is
+an isomorphism~\cite{bib7}, derive $\widetilde{K}(X \wedge S^2) \cong \widetilde{K}(X)$ and its
+compatibility with $\psi^p$, and deduce $\widetilde{K}(S^{2m}) \cong \mathbb{Z}$ with
+$\psi^p(\beta_m) = p^m \beta_m$, $\beta_m^2 = 0$, and $\widetilde{K}(S^{2m+1}) = 0$, yielding a
+complete $K$-theoretic degree $\deg_K : C(S^{2m}, S^{2m}) \to \mathbb{Z}$ for $m \ge 1$.
+\item \emph{Adams--Atiyah Hopf invariant one theorem (Section~5).} Given
+$g : S^{2m-1} \times S^{2m-1} \to S^{2m-1}$ whose suspended slices $f_1 = g(\cdot, p_0)$ and
+$f_2 = g(p_0, \cdot)$ both have odd $\deg_K$, we form the adjunction space
+$X_g = S^{2m} \cup_\alpha (D^{2m} \times D^{2m})$ along a smooth Hopf construction $\alpha$,
+establish cell injectivity by mapping-cone homotopy, compute $u^2 = c_1 c_2 q_X^*(\beta_{2m})$
+with $c_1 c_2$ odd via hemispherical collapses, and apply $\psi^2 \psi^3 = \psi^3 \psi^2$ as in
+\cite{bib2} to obtain $2^m \mid 3^m - 1$, forcing $m \in \{1, 2, 4\}$.
+\item \emph{Cubic-coordinate Sard perturbation and Borsuk--Ulam degree parity (Section~6).} Combining
+first-principles $C^1$ Sard nullity~\cite{bib14} with an inductive odd cubic-coordinate perturbation
+$F \mapsto F + u_i^3 a$ on the closed unit ball $D^{2m+1}$ and local radial folding in
+$\mathbb{R}^{2m+2}$, we prove that every odd map $h : S^{2m} \to S^{2m}$ ($m \ge 1$) has odd
+$\deg_K(h)$, deducing the Borsuk--Ulam non-existence theorem~\cite{bib6} and oddness of
+$\deg_K(\Sigma f)$ for every odd map $f : S^{2m-1} \to S^{2m-1}$.
+\item \emph{Planner obstructions and explicit constructions (Section~7).} An $(r + 1)$-set effectual
+planner induces a continuous map $g : S^n \times S^n \to S^r$ with $g(x, -y) = -g(x, y)$ whose
+coordinate sign sets carry homotopies from $x$ to $\pm y$. This immediately gives $r \ge n$,
+excludes $r = n$ for even $n = 2m \ge 2$ on $S^{2m} \times S^{2m}$, and for odd $n = 2m - 1$
+with $r = n$ yields $\deg_K(\Sigma g_1) = -\deg_K(\Sigma g_2)$ via a twisted relation in
+$K((S^{2m-1} \times S^1)^2)$, so both degrees are odd and $m \in \{1, 2, 4\}$. Conversely, we
+construct explicit $(n + 2)$-set geodesic planners for every $n \ge 0$ and explicit $(n + 1)$-set
+planners for $n \in \{1, 3, 7\}$ from signed binary exclusive-or orthonormal frames encoding
+complex, quaternionic, and octonionic multiplication.
+\end{enumerate}
+
+\section{Idempotent complex \texorpdfstring{$K$}{K}-theory and relative collapse exactness}\label{sec:ktheory}
+
+Let $X$ be a topological space. For $n \ge 0$, write $M_n(\mathbb{C})$ for the algebra of
+$n \times n$ complex matrices endowed with the $\ell^1$ entry norm
+$\|A\|_1 = \sum_{i,j} |A_{ij}|$, which is submultiplicative and implies invertibility of $I - D$
+with inverse $(I - D)^{-1} = \sum_{k \ge 0} D^k$ whenever $\|D\|_1 < 1$. An \emph{idempotent bundle}
+over $X$ is a pair $E = (n, P)$ with $P : X \to M_n(\mathbb{C})$ continuous and $P(x)^2 = P(x)$
+for all $x \in X$; its trivial counterpart of rank $r$ is $\underline{r}_X = (r, I_r)$, and its
+complement is $E^\perp = (n, I_n - P)$, satisfying $E \oplus E^\perp \cong \underline{n}_X$. Direct
+sum $E \oplus F$ and tensor product $E \otimes F$ are formed by block-diagonal sum and Kronecker
+product, and pullback $f^* E$ along $f : Y \to X$ is composition $P \circ f$. An isomorphism
+$E \cong F$ consists of continuous rectangular families $A : X \to M_{n_F, n_E}(\mathbb{C})$ and
+$B : X \to M_{n_E, n_F}(\mathbb{C})$ with $A = P_F A P_E$, $B = P_E B P_F$, $BA = P_E$, and
+$AB = P_F$~\cite{bib15}.
+
+If $P, Q : X \to M_n(\mathbb{C})$ are idempotent with $\|P(x) - Q(x)\|_1 < 1$ for all $x \in X$,
+then $D = (P - Q)^2$ commutes with both $P$ and $Q$ and satisfies $\|D(x)\|_1 < 1$, so the pair
+$(QP,\, PQ (I - D)^{-1})$ yields an isomorphism $(n, P) \cong (n, Q)$. Over a compact space $X$,
+uniform partitioning of $[0, 1]$ therefore implies $E|_{X \times \{0\}} \cong E|_{X \times \{1\}}$
+for every bundle $E$ over $X \times~[0, 1]$, hence $f^* E \cong g^* E$ for homotopic maps $f, g$.
+
+We define $K(X)$ as the Grothendieck quotient of pairs $(E, F)$ modulo stable isomorphism
+$E_1 \oplus F_2 \oplus G \cong E_2 \oplus F_1 \oplus G$; since $G \oplus G^\perp \cong
+\underline{n_G}_X$, two classes $[E]$ and $[F]$ agree in $K(X)$ if and only if
+$E \oplus \underline{k}_X \cong F \oplus \underline{k}_X$ for some $k \ge 0$, and every class in
+$K(X)$ has the form $[E] - [\underline{r}_X]$. Direct sum and Kronecker product endow $K(X)$ with a
+commutative ring structure, and pullback induces natural ring homomorphisms
+$f^* : K(X) \to K(Y)$ that depend only on the homotopy class of $f$ when $Y$ is compact. Over a
+one-point space, every idempotent matrix $P \in M_n(\mathbb{C})$ represents a projection of integer
+trace $\mathrm{tr}(P) = \dim \mathrm{im}(P)$, inducing a ring isomorphism
+$K(\mathrm{pt}) \cong \mathbb{Z}$. For $x_0 \in X$, the reduced group is
+$\widetilde{K}(X, x_0) = \ker(\iota_{x_0}^* : K(X) \to \mathbb{Z})$.
+
+For a closed subset $A \subset X$ of a compact Hausdorff space $X$, let $X / A$ denote the
+quotient of $X \sqcup \{\ast\}$ collapsing $A \cup \{\ast\}$ to the basepoint $\bar{a}$, which is
+compact Hausdorff by normality of $X$.
+
+\begin{lemma}\label{lem:collapse}
+Let $A \subset X$ be closed in a compact Hausdorff space $X$ with inclusion
+$i : A \hookrightarrow X$ and collapse $q : X \to X / A$. Then for $x \in K(X)$, one has
+$i^*(x) = 0$ if and only if $x = q^*(y)$ for some $y \in \widetilde{K}(X / A, \bar{a})$. Moreover,
+if $i$ admits a continuous retraction $r : X \to A$, then $q^* : \widetilde{K}(X / A, \bar{a}) \to
+K(X)$ is injective.
+\end{lemma}
+
+\begin{proof}
+Write $x = [E_0] - [\underline{r_0}_X]$. If $i^*(x) = 0$, stabilizing by $\underline{k}_X$
+gives $E = E_0 \oplus \underline{k}_X$ of matrix size $n_E$ and $r = r_0 + k$ with an isomorphism
+$(A_1, B_1)$ from $E|_A$ to $\underline{r}_A$. Putting $m = n_E + r$, the block involution
+$U(a) = \bigl(\begin{smallmatrix} I - P_E(a) & B_1(a) \\ A_1(a) & 0 \end{smallmatrix}\bigr) \in
+M_m(\mathbb{C})$ satisfies $U(a)^2 = I_m$ and $U(a)\,\mathrm{diag}(P_E(a), 0)\,U(a) =
+\mathrm{diag}(0, I_r)$ on $A$. By entrywise Tietze extension, $U$ extends continuously to
+$V : X \to M_m(\mathbb{C})$. Elementary Whitehead factors in $M_{2m}(\mathbb{C})$,
+\[
+W(M) = \begin{pmatrix} I & M \\ 0 & I \end{pmatrix}
+\begin{pmatrix} I & 0 \\ I - M & I \end{pmatrix}
+\begin{pmatrix} I & -I \\ 0 & I \end{pmatrix}
+\begin{pmatrix} I & 0 \\ I - M & I \end{pmatrix},
+\]
+are globally invertible on $X$ and satisfy $W(M) = \mathrm{diag}(M, M)$ whenever $M^2 = I_m$.
+Thus the conjugate $W(V(x))\,\mathrm{diag}(P_E(x), 0_r, 0_m)\,W(V(x))^{-1}$ is constant and equal to
+$Q_1 = \mathrm{diag}(0_{n_E}, I_r, 0_m)$ on $A$, descending to an idempotent bundle $\bar{E}$ on
+$X / A$ whose reduced class $y = [\bar{E}] - [(2m, Q_1)]$ satisfies $q^*(y) = x$. Conversely, if
+$r : X \to X$ retracts $X$ onto $A$ and $q^*(y) = 0$ for $y = [E_0] - [\underline{r_0}_{X/A}] \in
+\widetilde{K}(X / A, \bar{a})$, a trivialization $(a, b)$ of $q^*(E_0 \oplus \underline{k}) \cong
+\underline{r_0 + k}_X$ produces the normalized pair
+\[
+\bigl(b(r(x))\,a(x),\; b(x)\,a(r(x))\bigr),
+\]
+which equals
+$P_E(\bar{a})$ on $A$, descends to $E_0 \oplus \underline{k} \cong (n_E, P_E(\bar{a}))$, and yields $y = 0$ since $\mathrm{tr}(P_E(\bar{a})) = r_0 + k$.
+\end{proof}
+
+\section{Cyclic-tensor Adams operations}\label{sec:adams}
+
+To avoid exterior-algebra splitting principles, we construct the prime Adams operations
+$\psi^p : K(X) \to K(X)$ directly from cyclic group representations on tensor powers, following
+Atiyah~\cite{bib3}. For any finite index set $I$, a continuous idempotent family
+$P : X \to M_I(\mathbb{C})$ defines a canonical class $[P] \in K(X)$, invariant under matrix
+isomorphisms and injective zero-padded index embeddings, and additive across pairwise orthogonal
+idempotent decompositions $P = \sum_s P_s$ with $P_s P_t = 0$ ($s \ne t$).
+
+For an integer $d \ge 1$, set $\zeta_d(m) = \exp(2\pi i m / d)$. Given $E = (n, P)$ over $X$, let
+$P^{\otimes d}(x) \in M_{(\mathbb{Z}/d\mathbb{Z}) \to \{1,\ldots,n\}}(\mathbb{C})$ be the $d$-fold
+Kronecker power $(P^{\otimes d}(x))_{u,v} = \prod_{i \in \mathbb{Z}/d\mathbb{Z}} P(x)_{u(i), v(i)}$,
+and let $S_k$ ($k \in \mathbb{Z}/d\mathbb{Z}$) be the cyclic shift permutation matrix
+$(S_k M)_{u,v} = M_{u(\cdot + k), v}$, which commutes with $P^{\otimes d}(x)$. For every
+$r \in \mathbb{Z}$, the Fourier isotypic projector
+\[
+\Pi_{d,r} = \frac{1}{d} \sum_{k \in \mathbb{Z}/d\mathbb{Z}} \zeta_d(-r k)\, S_k
+\]
+is idempotent and commutes with $P^{\otimes d}(x)$, yielding a class
+$\kappa_{d,r}(E) = [\Pi_{d,r} P^{\otimes d}] \in K(X)$ that depends only on the isomorphism class
+of $E$ and on $\pm r \bmod d$, and satisfies $\sum_{r=0}^{d-1} \kappa_{d,r}(E) = [E]^d$.
+
+\begin{proposition}\label{prop:adams}
+For every prime $p$, the assignment $\psi^p([E] - [F]) =
+(\kappa_{p,0}(E) - \kappa_{p,1}(E)) - (\kappa_{p,0}(F) - \kappa_{p,1}(F))$ is a well-defined
+natural additive endomorphism of $K(X)$ satisfying:
+\begin{enumerate}\renewcommand{\labelenumi}{\textup{(\arabic{enumi})}}
+\item $\psi^p([L]) = [L]^p$ and $\psi^p(x \cdot [L]) = \psi^p(x) \cdot [L]^p$ for every rank-one
+   bundle $L$ (meaning that $P_L(x)_{a_1 b_1} P_L(x)_{a_2 b_2} = P_L(x)_{a_1 b_2} P_L(x)_{a_2 b_1}$);
+\item $\psi^2(x) - x^2 \in 2 K(X)$ for every $x \in K(X)$;
+\item $\psi^2(\psi^3(x)) = \psi^3(\psi^2(x))$ for every $x \in K(X)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+The unifying algebraic engine is \emph{prime-orbit cancellation}: whenever a cyclic operator
+$S$ of prime order $p$ commutes with $P(x)$ and shifts an orthogonal resolution of the identity
+$\{B_t : t \in (\mathbb{Z}/p\mathbb{Z}) \to \Lambda\}$ via $S B_t = B_{t(\cdot - 1)} S$, every
+nonconstant tuple $t$ has a free $\mathbb{Z}/p\mathbb{Z}$-orbit $O(t)$ of cardinality $p$, and on
+$O(t)$ each isotypic summand $\Pi_{p,r}(S) (\sum_{s \in O(t)} B_s) P$ is isomorphic to $B_t P$
+independently of $r \in \mathbb{Z}$ via the mutually inverse maps $F B_t$ and $p B_t F$. Hence in
+any difference $\kappa_{p,r_1} - \kappa_{p,r_2}$ all nonconstant orbits cancel and only the
+constant tuples $t \equiv c$ ($c \in \Lambda$) survive.
+
+Taking $\Lambda = \{0, 1\}$ for $(E \oplus F)^{\otimes p}$ cancels all mixed summands and gives
+$\psi^p(E \oplus F) = \psi^p(E) + \psi^p(F)$, proving well-definedness and additivity. For (1),
+transposition induction shows that $S_k$ acts trivially on $P_L^{\otimes p}$, so $\Pi_{p,r}$ leaves
+the $E$-factor twisted and the $L$-factor untwisted, while on $\underline{1}_X$ one has
+$\kappa_{p,0} = 1$ and $\kappa_{p,1} = 0$. For (2), $[E]^2 = \kappa_{2,0}(E) + \kappa_{2,1}(E)$, so
+$\psi^2([E]) - [E]^2 = -2\kappa_{2,1}(E)$, which extends to differences $[E] - [F]$ by bilinearity.
+For (3), given distinct primes $a, b$ with $a u_a \equiv 1 \pmod b$ and $b u_b \equiv 1 \pmod a$,
+the Chinese remainder ring isomorphism $\mathbb{Z}/a\mathbb{Z} \times \mathbb{Z}/b\mathbb{Z} \cong
+\mathbb{Z}/(ab)\mathbb{Z}$ decomposes $P^{\otimes ab}$ via $B_t = \bigotimes_{i \in
+\mathbb{Z}/a\mathbb{Z}} \Pi_{b, t(i)}$; applying prime-orbit cancellation yields
+$\kappa_{ab, m}(E) - \kappa_{ab, m+b}(E) = \kappa_{a, m u_b}(C_{b, c}(E)) -
+\kappa_{a, (m+b) u_b}(C_{b, c}(E))$ whenever $b \mid m u_a - a c$, where $C_{b, c}(E)$ represents
+$\kappa_{b, c}(E)$. Specializing to $(a, b) = (2, 3)$ at $m \in \{0, 4\}$ and $(a, b) = (3, 2)$ at
+$m \in \{0, 3\}$, and using $\kappa_{6, -r} = \kappa_{6, r}$ and $\kappa_{3, 2} = \kappa_{3, 1}$,
+both $\psi^2(\psi^3([E]))$ and $\psi^3(\psi^2([E]))$ collapse to
+$\kappa_{6,0}(E) - \kappa_{6,1}(E) - \kappa_{6,2}(E) + \kappa_{6,3}(E)$.
+\end{proof}
+
+\section{Bott periodicity and sphere \texorpdfstring{$K$}{K}-theory}\label{sec:bott}
+
+Identify $S^1 = \{z \in \mathbb{C} : |z| = 1\}$ and $S^2 = \{(z, t) \in \mathbb{C} \times
+\mathbb{R} : |z|^2 + t^2 = 1\}$ with south-pole basepoint $s_0 = (0, -1)$. The \emph{Hopf bundle} $H$
+over $S^2$ is the rank-one Hermitian projection
+\begin{equation}\label{eq:3}
+P_H(z, t) = \frac{1}{2} \begin{pmatrix} 1 + t & \bar{z} \\ z & 1 - t \end{pmatrix},
+\qquad \eta = [H] - 1 \in \widetilde{K}(S^2, s_0).
+\end{equation}
+A direct block homotopy shows $H \otimes H \oplus \underline{1}_{S^2} \cong H \oplus H$, so
+$\eta^2 = 0$, and Proposition~\ref{prop:adams}(1) gives $\psi^p([H]) = (1 + \eta)^p = 1 + p\eta$, hence
+$\psi^p(\eta) = p\eta$. Moreover, conjugation $(z, t) \mapsto (\bar{z}, t)$ sends $\eta$ to
+$-\eta$.
+
+Following Atiyah and Bott~\cite{bib4} and Swan~\cite{bib15}, every continuous clutching map
+$G : X \times S^1 \to \mathrm{GL}_m(\mathbb{C})$ over a compact Hausdorff space $X$ determines a
+Hermitian graph-projection bundle $[G]_{\mathrm{cl}} \in K(X \times S^2)$ depending only on the
+$\mathrm{GL}_m(\mathbb{C})$-homotopy class of $G$, converting matrix products into sums modulo
+$[\underline{m}]$, and satisfying $[z P_E + (I - P_E)]_{\mathrm{cl}} = \pi_1^*([E]) \pi_2^*([H]) +
+\pi_1^*([E^\perp])$. Conversely, contractibility of the two hemispheres of $S^2$ realizes
+$E \oplus \pi_1^*((E|_{X \times \{s_0\}})^\perp)$ as a clutching bundle for every $E$ over
+$X \times S^2$, and an isomorphism of clutching bundles produces a $\mathrm{GL}_m(\mathbb{C})$
+homotopy after multiplying by invertible factors from $X$. By complex Stone--Weierstrass
+approximation on $X \times S^1$, $z^M G(x, z)$ is homotopic in $\mathrm{GL}_m(\mathbb{C})$ to a
+matrix polynomial $p(x, z) = \sum_{j=0}^{2M} c_j(x) z^j$. Linearizing $p$ to a degree-one pencil
+$z A(x) + B(x)$ of size $2Mm$ yields an idempotent Cauchy spectral projection
+\[
+Q(x) = \frac{1}{2\pi} \int_0^{2\pi} (e^{i\theta} A(x) + B(x))^{-1} (e^{i\theta} A(x))\, d\theta,
+\]
+for which contour shifting on a thin annulus gives $Q(x)^2 = Q(x)$ and a resolvent homotopy
+deforms $z A + B$ in $\mathrm{GL}_{2Mm}(\mathbb{C})$ to $C(x)(z Q(x) + (I - Q(x)))$. On the
+monomial pencil $z^M (z P_E + (I - P_E))$, explicit block inversion evaluates $[Q] = [E] +
+[\underline{M n_E}_X]$.
+
+\begin{theorem}[{Bott periodicity~\cite{bib4,bib7}}]\label{thm:bott}
+For every compact Hausdorff space $X$, the external
+product map $\Phi_X : K(X) \oplus K(X) \to K(X \times S^2)$, $\Phi_X(a, b) = \pi_1^*(a) +
+\pi_1^*(b) \pi_2^*(\eta)$, is an abelian group isomorphism. For every pointed compact Hausdorff
+space $(X, x_0)$, restricting to the smash product $X \wedge S^2 = (X \times S^2) /
+(\{x_0\} \times S^2 \cup X \times \{s_0\})$ yields a natural isomorphism
+$\beta_X : \widetilde{K}(X, x_0) \xrightarrow{\sim} \widetilde{K}(X \wedge S^2)$ satisfying
+$\psi^p(\beta_X(b)) = p\,\beta_X(\psi^p(b))$ for every prime $p$ and
+$(\mathrm{id}_X \wedge \mathrm{conj})^*(\beta_X(b)) = -\beta_X(b)$.
+\end{theorem}
+
+Taking $S^k = \{x \in \mathbb{R}^{k+1} : \|x\| = 1\}$ with basepoint $e_0^- = (-1, 0, \ldots, 0)$,
+stereographic concatenation supplies pointed homeomorphisms $S^a \wedge S^b \cong S^{a+b}$.
+Path-connectedness of $\mathrm{GL}_r(\mathbb{C})$ (proved by choosing a complex scalar interpolation
+avoiding the finitely many determinant zeros) gives $\widetilde{K}(S^1) = 0$. Since
+$\widetilde{K}(S^0) \cong \mathbb{Z}$, iterating Theorem~\ref{thm:bott} gives $\widetilde{K}(S^{2m+1}) = 0$
+and $\widetilde{K}(S^{2m}) = \mathbb{Z} \beta_m$ for all $m \ge 0$, with
+\begin{equation}\label{eq:4}
+\psi^p(\beta_m) = p^m \beta_m, \qquad \beta_m^2 = 0 \quad (m \ge 1), \qquad
+\mu_{a,b}^*(\beta_{a+b}) = \pi_1^*(\beta_a) \pi_2^*(\beta_b),
+\end{equation}
+where $\mu_{a,b} : S^{2a} \times S^{2b} \to S^{2(a+b)}$ is the smash quotient. For every $m \ge 1$
+and every continuous map $f : S^{2m} \to S^{2m}$, path-connectedness of $\mathrm{SO}(2m + 1)$ puts
+$f^*(\beta_m)$ in $\widetilde{K}(S^{2m})$, defining the $K$-theoretic degree $\deg_K(f) \in
+\mathbb{Z}$ by $f^*(\beta_m) = \deg_K(f) \beta_m$. It is homotopy invariant and multiplicative,
+takes value $-1$ on coordinate reflections, coordinate transpositions, and the antipodal map on
+$S^{2m}$ (since $2m + 1$ is odd), and satisfies $\deg_K(\Sigma^2 h) = \deg_K(h)$ under twofold
+unbased suspension.
+
+\section{The Adams--Atiyah Hopf invariant one theorem}\label{sec:hopf}
+
+Fix $m \ge 1$ and write $D^k = \{u \in \mathbb{R}^k : \|u\| \le 1\}$. Given a continuous map
+$g : S^{2m-1} \times S^{2m-1} \to S^{2m-1}$, define a continuous attaching map
+$\alpha_g : \partial(D^{2m} \times D^{2m}) \to S^{2m}$ on
+$B = \{(u, v) \in D^{2m} \times D^{2m} : \max(\|u\|, \|v\|) = 1\}$ by setting $a = \|u\|$,
+$b = \|v\|$, $N = \sqrt{4 a^2 b^2 + (b^2 - a^2)^2}$, and
+\begin{equation}\label{eq:5}
+\alpha_g(u, v) = N^{-1}\bigl(2ab\, g(u / a, v / b),\, b^2 - a^2\bigr) \in S^{2m},
+\end{equation}
+extended continuously by $(0, \pm 1)$ when $a = 0$ or $b = 0$. Let
+$X_g = S^{2m} \cup_{\alpha_g} (D^{2m} \times D^{2m})$ be the compact Hausdorff adjunction space,
+with sphere inclusion $j : S^{2m} \hookrightarrow X_g$ and cell collapse
+$q_X : X_g \to (D^{2m} \times D^{2m}) / B \cong S^{4m}$.
+
+\begin{theorem}[{Adams~\cite{bib1}; Adams and Atiyah~\cite{bib2}}]\label{thm:hopf}
+Let $m \ge 1$, let $p_0 \in S^{2m-1}$ be the
+basepoint, and let $g : S^{2m-1} \times S^{2m-1} \to S^{2m-1}$ be continuous. If the unbased
+suspensions $\Sigma g(\cdot, p_0)$ and $\Sigma g(p_0, \cdot)$ on $S^{2m}$ both have odd
+$K$-theoretic degree, then $m \in \{1, 2, 4\}$.
+\end{theorem}
+
+\begin{proof}
+Since $B$ is a retract of $S^{4m-1}$ via radial $\ell^\infty$ normalization and
+$\widetilde{K}(S^{4m-1}) = 0$, we have $\alpha_g^*(\beta_m) = 0$. Radial interpolation of a stable
+trivialization on $B$ across the collar where $1/2 \le \max(\|u\|, \|v\|) \le 1$ constructs a class
+$u \in \widetilde{K}(X_g)$ with $j^*(u) = \beta_m$. Set $v = q_X^*(\beta_{2m})$ in $\widetilde{K}(X_g)$. To check that $\mathbb{Z} v$ injects into $K(X_g)$, suppose $c v = 0$; in the mapping cone $M = X_g \cup_j D^{2m+1}$, the quotient $M / X_g \cong S^{2m+1}$ satisfies $\widetilde{K}(M / X_g) = 0$, and gluing the collar map to $q_X$ yields
+$S^{4m} \to M \to S^{4m}$ homotopic to the identity while killing $c \beta_{2m}$, whence $c = 0$.
+By Lemma~\ref{lem:collapse} applied to $A = j(S^{2m}) \subset X_g$, every element of $\ker(j^*)$ is an integer
+multiple of $v$.
+
+Let $A_- = j(\{z \in S^{2m} : z_{2m} \le 0\})$ and $A_+ = j(\{z \in S^{2m} : z_{2m} \ge 0\})$.
+Because each hemisphere misses the opposite pole, $u$ lifts to $\alpha_1 \in
+\widetilde{K}(X_g / A_-)$ and $\alpha_2 \in \widetilde{K}(X_g / A_+)$. Along the boundary slices
+$(d, p_0)$ and $(p_0, d)$ ($d \in D^{2m}$), formula \eqref{eq:5} composes $\Sigma g(\cdot, p_0)$ and
+$\Sigma g(p_0, \cdot)$ with smooth hemispherical surjections $D^{2m} \to S^{2m}$ sending
+$\partial D^{2m}$ to the equator, inducing maps $q_1 : S^{2m} \to X_g / A_-$ and
+$q_2 : S^{2m} \to X_g / A_+$ with $q_i^*(\alpha_i) = c_i \beta_m$ where $c_i$ divides the odd
+integer $\deg_K(\Sigma f_i)$, so $c_1$ and $c_2$ are odd. Since $A = A_- \cup A_+$, the product
+$u^2$ factors through the diagonal $\Delta : X_g / A \to (X_g / A_-) \wedge (X_g / A_+)$, which is
+homotopic on $(D^{2m} \times D^{2m}) / B$ (by linearly contracting the complementary factor to
+$p_0$) to $q_1 \wedge q_2$. By \eqref{eq:4}, this yields $u^2 = h v$ with $h = c_1 c_2$ odd.
+
+Now $\psi^2(u) = 2^m u + a v$ and $\psi^3(u) = 3^m u + b v$ for some $a, b \in \mathbb{Z}$ by \eqref{eq:4}
+and $\ker(j^*) = \mathbb{Z} v$, while $\psi^2(v) = 4^m v$ and $\psi^3(v) = 9^m v$. By
+Proposition~\ref{prop:adams}(2), $a v = \psi^2(u) - 2^m u \equiv u^2 = h v \pmod 2$, so $a$ is odd. Applying
+Proposition~\ref{prop:adams}(3), $(\psi^2 \psi^3 - \psi^3 \psi^2)(u) = 0$, and reading the coefficient of the
+torsion-free element $v$ gives $2^m(2^m - 1) b = 3^m(3^m - 1) a$. Since $a$ and $3^m$ are odd,
+$2^m \mid 3^m - 1$. Elementary $2$-adic lifting shows that $2^m \mid 3^m - 1$ for $m \ge 1$ holds
+only for $m \in \{1, 2, 4\}$: odd $m > 1$ fails modulo $4$, while for $m = 2k$ one has
+$\gcd(2, (3^k + 1)/2) = 1$ when $k$ is even (forcing $2^k \mid 3^k - 1$ by induction and failing
+at $m = 8$ since $256 \nmid 6560$) and $3^k - 1 \equiv 2 \pmod 4$, $3^k + 1 \equiv 4 \pmod 8$ when
+$k$ is odd (forcing $2m \le 8$, leaving $m \in \{1, 2, 4\}$).
+\end{proof}
+
+\section{Inductive cubic-coordinate Sard perturbation and Borsuk--Ulam theory}\label{sec:sard}
+
+To connect odd maps to Theorem~\ref{thm:hopf} without invoking smooth manifold theory or simplicial homology,
+we establish both $C^1$ Sard nullity~\cite{bib14} and odd degree parity~\cite{bib6} directly in Euclidean space.
+
+First, for any open set $U \subset \mathbb{R}^N$ ($N \ge 1$), compact $K \subset U$, and $C^1$ map
+$f : U \to \mathbb{R}^N$, the critical value set $f(\{x \in K : \mathrm{rank}\, Df(x) < N\})$ has
+Lebesgue measure zero: uniform continuity of $Df$ on small dyadic cubes traps the image of each
+cube around a critical point in a thin slab orthogonal to a unit vector outside $\mathrm{im}\, Df$,
+giving volume $O(\varepsilon r^N)$ per cube of side $r$ and hence arbitrarily small total outer
+measure.
+
+\begin{lemma}\label{lem:sard}
+Let $m \ge 0$, set $N = 2m + 1$, and let $h : S^{2m} \to S^{2m}$ be continuous and
+odd, $h(-x) = -h(x)$. There exists a $C^1$ odd map $G : \mathbb{R}^N \to \mathbb{R}^N$ such that
+$\|G(x) - h(x)\| < 1/2$ for all $x \in S^{2m}$ and $DG(z) : \mathbb{R}^N \to \mathbb{R}^N$ is a
+linear isomorphism at every zero $z \in D^N$ of $G$.
+\end{lemma}
+
+\begin{proof}
+By real Stone--Weierstrass approximation and antisymmetrization
+$P(u) \mapsto \frac{1}{2}(P(u) - P(-u))$, choose an odd $C^1$ polynomial map
+$P : \mathbb{R}^N \to \mathbb{R}^N$ with $\|P(x) - h(x)\| < 1/4$ on $S^{2m}$. Pick a small
+reciprocal integer $t_0 \in (0, 1/(8N))$ outside the finitely many real eigenvalues of $-DP(0)$,
+and set $\eta = 1/(8 N^2)$. We construct odd $C^1$ maps $F_0, F_1, \ldots, F_N : \mathbb{R}^N \to
+\mathbb{R}^N$ starting with $F_0(u) = P(u) + t_0 u$ such that at step $k$,
+$|F_k(u)_l - (P(u)_l + t_0 u_l)| \le k\eta$ on $\{\|u\|_\infty \le 1\}$ and $DF_k(u)$ is surjective
+at every zero $u$ of $F_k$ in $\{\|u\|_\infty \le 1\}$ with $u_j = 0$ for all $j \ge k$. For
+$k = 0$, the sole such point is $u = 0$, where $DF_0(0) = DP(0) + t_0 I$ is invertible by choice
+of $t_0$. To pass from $k$ to $k + 1$, consider $\varphi(u) = -u_k^{-3} F_k(u)$ on the open set
+$\{u \in \mathbb{R}^N : u_k \ne 0\}$, covered on $\{\|u\|_\infty \le 1\}$ by the countable family
+of compacta $K_r = \{\|u\|_\infty \le 1,\, |u_k| \ge (r + 1)^{-1}\}$. By $C^1$ Sard nullity, the
+union of the critical value sets of $\varphi|_{K_r}$ has measure zero, so we may pick
+$a \in [-\eta, \eta]^N$ outside it and define
+\begin{equation}\label{eq:6}
+F_{k+1}(u) = F_k(u) + u_k^3 a.
+\end{equation}
+Because $u_k^3$ is odd and $C^1$, $F_{k+1}$ remains odd and $C^1$ with coordinate drift at most
+$(k + 1)\eta$. Suppose $F_{k+1}(u) = 0$ with $\|u\|_\infty \le 1$ and $u_j = 0$ for $j \ge k + 1$.
+If $u_k = 0$, then both $u_k^3$ and $3 u_k^2$ vanish, so $F_k(u) = 0$ and
+$DF_{k+1}(u) = DF_k(u)$, which is surjective by the induction hypothesis. If $u_k \ne 0$, then
+$F_k(u) = -u_k^3 a$, so $\varphi(u) = a$ and a direct derivative calculation gives
+$D\varphi(u) = -u_k^{-3} DF_{k+1}(u)$; since $a$ is a regular value of $\varphi$, $DF_{k+1}(u)$ is
+again surjective. Setting $G = F_N$ yields $\|G(x) - h(x)\| < 1/2$ on $S^{2m}$ and invertibility
+of $DG(z)$ at all zeros in $D^N$.
+\end{proof}
+
+\begin{proposition}\label{prop:bu}
+For every $m \ge 1$ and every continuous odd map $h : S^{2m} \to S^{2m}$, the
+degree $\deg_K(h)$ is odd. Consequently:
+\begin{enumerate}\renewcommand{\labelenumi}{\textup{(\arabic{enumi})}}
+\item for every $m \ge 1$ and continuous odd map $f : S^{2m-1} \to S^{2m-1}$, $\deg_K(\Sigma f)$ is
+   odd;
+\item (Borsuk--Ulam~\cite{bib6}) for $0 \le k < n$, there is no continuous odd map $S^n \to S^k$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Choose $G$ as in Lemma~\ref{lem:sard} and form $\widehat{G} : \mathbb{R}^{2m+2} \to
+\mathbb{R}^{2m+2}$, $\widehat{G}(v, t) = (G(v), t)$. Since $\|G(x)\| > 1/2$ on $S^{2m}$, the zero
+set $Z = \{z \in D^{2m+1} : G(z) = 0\}$ lies strictly inside the open unit ball, is discrete by
+invertibility of $DG(z)$, hence finite by compactness, contains $0$, and partitions $Z \setminus
+\{0\}$ into free $\{z, -z\}$ pairs; thus $|Z|$ is odd. Mapping the lower hemisphere of $S^{2m+2}$
+by radial folding of $\widehat{G}(v, 0)$ at a sufficiently small threshold $\delta > 0$ and the
+upper hemisphere to the north pole yields a map $\Phi : S^{2m+2} \to S^{2m+2}$ of degree
+$\deg_K(\Sigma^2 h) = \deg_K(h)$ by homogeneous deformation and geodesic homotopy. Excising the
+complement of small disjoint balls around $(z, 0)$ ($z \in Z$) splits $\Phi$ as a wedge sum in
+$\widetilde{K}(S^{2m+2})$ of local maps $\Phi_z$, each linearly homotopic to the folded invertible
+map $(DG(z), \mathrm{id}_{\mathbb{R}})$, whose degree divides $1$ and is therefore $\pm 1$. Hence
+$\deg_K(h) = \sum_{z \in Z} \deg_K(\Phi_z) \equiv |Z| \equiv 1 \pmod 2$. Claim (1) follows because
+$\Sigma f$ is odd. For (2), composing $g : S^n \to S^k$ with the equatorial inclusion $S^k
+\hookrightarrow S^n$ and suspending once when $n$ is odd gives an odd map $S^{2m} \to S^{2m}$
+($m \ge 1$) that misses a pole, hence is nullhomotopic of degree $0$, contradicting oddness.
+\end{proof}
+
+\section{Proof of \texorpdfstring{Theorems~\ref{thm:main} and~\ref{thm:char}}{Theorems 1.1 and 1.2}}\label{sec:proof}
+
+\subsection{Lower bounds and the Hopf invariant one obstruction}\label{subsec:lower}
+
+Suppose $(U_0, \ldots, U_r)$ with path selectors $H_i : U_i \times~[0, 1] \to S^n$ is an
+$(r + 1)$-set effectual motion planner on $S^n$. Pull back along $\mathrm{id}_{S^n} \times q :
+S^n \times S^n \to S^n \times \mathbb{R}P^n$ and decompose into the disjoint open subsets
+\[
+W_i^{\pm} = \bigl\{(x, y) \in S^n \times S^n : (x, q(y)) \in U_i \text{ and }
+H_i((x, q(y)), 1) = \pm y\bigr\}.
+\]
+Then $(x, -y) \in W_i^+ \iff (x, y) \in W_i^-$, neither $W_i^+$ nor $W_i^-$ is all of
+$S^n \times S^n$ (since $y \ne -y$), and the Euclidean distances
+$d_i^{\pm}(x, y) = \mathrm{dist}((x, y), (W_i^{\pm})^c)$ satisfy $d_i^+(x, -y) = d_i^-(x, y)$.
+Setting $F_i = d_i^+ - d_i^-$, at least one $F_i(x, y)$ is nonzero at every $(x, y)$, so
+$g = F / \|F\| : S^n \times S^n \to S^r$ is continuous, satisfies $g(x, -y) = -g(x, y)$, and maps
+$\{\pm g_i > 0\}$ into $W_i^{\pm}$, where $H_i$ furnishes a continuous homotopy from $(x, y)
+\mapsto x$ to $(x, y) \mapsto \pm y$.
+
+\emph{General lower bound ($r \ge n$).} For fixed $x_0 \in S^n$, the slice $y \mapsto g(x_0, y)$ is a
+continuous odd map $S^n \to S^r$, so Proposition~\ref{prop:bu}(2) forces $r \ge n$.
+
+\emph{Even spheres ($n = 2m \ge 2$, $r = 2m$ impossible).} Let $u_1 = \pi_1^*(\beta_m)$,
+$u_2 = \pi_2^*(\beta_m)$, and $v = g^*(\beta_m)$ in $K(S^{2m} \times S^{2m})$. Covering
+$S^{2m} \times S^{2m}$ by the closed sets $\{\pm g_0 \ge 1/2\}$ (where $\pi_1 \simeq \pm \pi_2$,
+killing $(u_1 \mp u_2)$ since $\deg_K(-\mathrm{id}_{S^{2m}}) = -1$) and $\{\pm g_0 \le 1/2\}$
+(where $g$ omits a point of $S^{2m}$, killing $v$), relative exactness (Lemma~\ref{lem:collapse}) yields
+$(u_1 - u_2) v = 0$ and $(u_1 + u_2) v = 0$, hence $2 u_1 v = 0$. Expanding
+$v = d_1 u_1 + d_2 u_2 + c u_1 u_2$ with $d_2 = \deg_K(g(e_0^-, \cdot))$ and using $u_1^2 = 0$
+gives $2 d_2 u_1 u_2 = 0$. Since $\mathbb{Z}(u_1 u_2) \cong \widetilde{K}(S^{4m}) \cong \mathbb{Z}$,
+we get $d_2 = 0$, contradicting Proposition~\ref{prop:bu} applied to the odd map $g(e_0^-, \cdot)$.
+
+\emph{Odd spheres ($n = 2m - 1 \ge 1$, $r = 2m - 1 \implies m \in \{1, 2, 4\}$).} Let $p_0 = e_0^- \in
+S^{2m-1}$, set $g_1(x) = g(x, p_0)$ and $g_2(y) = g(p_0, y)$, and write $d_i = \deg_K(\Sigma g_i)$
+for $i \in \{1, 2\}$. Because $g_2$ is odd, $d_2$ is odd by Proposition~\ref{prop:bu}(1). Let
+$\sigma : S^{2m-1} \times S^1 \to S^{2m}$ be the smash quotient and form the four-fold product
+$Z_4 = (S^{2m-1} \times S^1) \times (S^{2m-1} \times S^1)$ with coordinates
+$((x_1, t_1), (x_2, t_2))$. Define five classes in $K(Z_4)$ by pulling $\beta_m \in
+\widetilde{K}(S^{2m})$ back along $\sigma$:
+\begin{equation}\label{eq:7}
+u_1 = \sigma(x_1, t_1)^*\beta_m,\;\; u_2 = \sigma(x_2, t_1)^*\beta_m,\;\;
+w_1 = \sigma(x_1, t_2)^*\beta_m,\;\; w_2 = \sigma(x_2, t_2)^*\beta_m,
+\end{equation}
+and $v = \sigma(g(x_1, x_2), t_2)^*\beta_m$. Rotating $g(p_0, p_0)$ to $p_0$ in $\mathrm{SO}(2m)$
+and using $\widetilde{K}(S^{2m-1} \wedge S^{2m-1} \wedge S^1) = \widetilde{K}(S^{4m-1}) = 0$, the
+difference $v - d_1 w_1 - d_2 w_2$ vanishes on all three basepoint slices of
+$S^{2m-1} \times S^{2m-1} \times S^1$, so $v = d_1 w_1 + d_2 w_2$. Likewise
+$\widetilde{K}(S^{2m-1} \wedge S^1 \wedge S^1) = \widetilde{K}(S^{2m+1}) = 0$ gives
+$u_1 w_1 = 0$ and $u_2 w_2 = 0$. Covering $Z_4$ by $\{g_0(x_1, x_2) \ge 1/2\}$ (on which $x_1$ is
+homotopic to $x_2$, giving $u_1 - u_2 = 0$) and $\{g_0(x_1, x_2) \le 1/2\}$ (on which $g(x_1, x_2)$
+misses the antipode of $p_0$ and contracts to $p_0$, giving $v = 0$) yields $(u_1 - u_2) v = 0$.
+Finally, swapping the two $S^1$ coordinates $t_1$ and $t_2$ in
+$\mu_{m,m}(\sigma(x_1, t_1), \sigma(x_2, t_2)) \in S^{4m}$ acts by a single coordinate
+transposition of degree $-1$, so $u_2 w_1 = -u_1 w_2$. Expanding $0 = (u_1 - u_2) v$ gives
+\[
+0 = (u_1 - u_2)(d_1 w_1 + d_2 w_2) = d_2 u_1 w_2 - d_1 u_2 w_1 = (d_1 + d_2) u_1 w_2.
+\]
+Since $u_1 w_2$ pulls back the generator $\beta_{2m}$ of $\widetilde{K}(S^{4m}) \cong \mathbb{Z}$
+along the composite smash quotient $Z_4 \to S^{2m} \times S^{2m} \to S^{4m}$, whose induced map on
+reduced $K$-theory is injective, we obtain $d_1 + d_2 = 0$. Hence $d_1 = -d_2$ is also odd. By
+Theorem~\ref{thm:hopf}, $m \in \{1, 2, 4\}$, so $n = 2m - 1 \in \{1, 3, 7\}$.
+
+\subsection{Explicit upper-bound planners}\label{subsec:upper}
+
+For distinct non-antipodal points $x, w \in S^n$, the normalized linear path
+$\gamma(x, w, t) = ((1 - t)x + t w) / \|(1 - t)x + t w\|$ moves continuously from $x$ to $w$. Any
+continuous function $\varphi : S^n \times S^n \to \mathbb{R}$ with $\varphi(x, -y) = -\varphi(x, y)$
+determines an open subset of $S^n \times \mathbb{R}P^n$ consisting of pairs $(x, q(y))$ with
+$\varphi(x, y) \ne 0$ and $x + \mathrm{sgn}(\varphi(x, y)) y \ne 0$, carrying the well-defined
+continuous planner $((x, q(y)), t) \mapsto \gamma(x, \mathrm{sgn}(\varphi(x, y)) y, t)$, since
+replacing $y$ by $-y$ leaves $\mathrm{sgn}(\varphi(x, y)) y$ unchanged.
+
+\emph{Universal $(n + 2)$-set planner ($r = n + 1$).} Take $\varphi_0(x, y) = \langle x, y \rangle$ and
+$\varphi_{j+1}(x, y) = y_j$ for $0 \le j \le n$. If $\langle x, y \rangle \ne 0$, then
+$\langle x, \mathrm{sgn}(\langle x, y \rangle) y \rangle = |\langle x, y \rangle| > 0$, so
+$(x, q(y))$ lies in $U_0$; if $\langle x, y \rangle = 0$, some coordinate $y_j$ is nonzero and
+$x \perp \pm y$ precludes $x + \mathrm{sgn}(y_j) y = 0$, so $(x, q(y))$ lies in $U_{j+1}$.
+
+\emph{Division-algebra $(n + 1)$-set planners for $n \in \{1, 3, 7\}$ ($r = n$).} If $E_0, \ldots, E_n :
+S^n \to S^n$ are continuous maps with $E_0(x) = x$ and $\langle E_i(x), E_j(x) \rangle =
+\delta_{ij}$, the $n + 1$ functions $\varphi_i(x, y) = \langle E_i(x), y \rangle$ cover
+$S^n \times \mathbb{R}P^n$: if $\langle x, y \rangle \ne 0$ then $(x, q(y)) \in U_0$, while if
+$\langle x, y \rangle = 0$ then orthogonality of $(E_i(x))_{i=0}^n$ supplies some $i \ge 1$ with
+$\langle E_i(x), y \rangle \ne 0$ and again $x \perp \pm y$ gives $(x, q(y)) \in U_i$. To construct
+such a frame simultaneously for all $n \in \{1, 3, 7\}$ (so $n + 1 = 2^d$ with $d \in \{1, 2, 3\}$,
+corresponding to $\mathbb{C}$, $\mathbb{H}$, and $\mathbb{O}$), represent each index
+$k \in \{0, \ldots, n\}$ by its three binary digits $b(k) = (k_2, k_1, k_0) \in \mathbb{F}_2^3$ with
+bitwise exclusive-or $k \oplus l$, and set
+\[
+\lambda(a, b) = a_0(b_0 + b_1 + b_2) + a_1(b_1 + b_2) + a_2 b_2 +
+a_0 a_1 b_2 + a_0 a_2 b_1 + a_1 a_2 b_0 \in \mathbb{F}_2.
+\]
+Then $\lambda(a, \cdot)$ is $\mathbb{F}_2$-linear for every $a \in \mathbb{F}_2^3$, satisfies
+$\lambda(0, b) = 0$, and satisfies the alternating identity
+$\lambda(a, a + c) + \lambda(c, a + c) = 1$ for all distinct $a, c \in \mathbb{F}_2^3$. Defining
+$\varepsilon(i, l) = (-1)^{\mathbf{1}_{i \ne 0} + \lambda(b(i), b(l))} \in \{\pm 1\}$ and
+$E_i(x)_l = \varepsilon(i, l)\, x_{i \oplus l}$ produces continuous maps $E_i : S^n \to S^n$ with
+$E_0(x) = x$, and for $i \ne j$ pairing $l$ with $(i \oplus j) \oplus l$ negates
+$\varepsilon(i, l)\varepsilon(j, l)$ while transposing $x_{i \oplus l}$ and $x_{j \oplus l}$, so
+$2\langle E_i(x), E_j(x) \rangle = 0$.
+
+Combining the upper and lower bounds proves both Theorem~\ref{thm:char} and Theorem~\ref{thm:main}.
+
+\subsection{Comparison of motion-planning invariants and concluding remarks}\label{subsec:cmp}
+
+Table~\ref{tab:cmp} compares the reduced invariants $\mathrm{tc}(S^n)$~\cite{bib10},
+$\mathrm{tc}^{\mathbb{Z}_2}(S^n) = \mathrm{tc}^{\mathbb{Z}_2, 2}(S^n)$~\cite{bib5},
+$\mathrm{tc}^{\mathrm{eff}}(S^n) = \mathrm{tc}^{\mathrm{eff},\mathbb{Z}_2}(S^n)$ (Theorem~\ref{thm:main}), and
+$\mathrm{tc}(\mathbb{R}P^n)$~\cite{bib11} for $1 \le n \le 8$, illustrating both the inequality chain
+$\mathrm{tc}^{\mathbb{Z}_2}(S^n) \le \mathrm{tc}^{\mathrm{eff}}(S^n) \le \mathrm{tc}(\mathbb{R}P^n)$
+(together with the sharp upper bound $n + 1$) and the strict gap between
+$\mathrm{tc}^{\mathrm{eff}}(S^n)$ and $\mathrm{tc}(\mathbb{R}P^n)$ for $n \in \{4, 5\}$ and every
+$n \ge 8$ (for example,
+$\mathrm{tc}(\mathbb{R}P^8) = 15$ whereas $\mathrm{tc}^{\mathrm{eff}}(S^8) = 9$, and in general
+$\mathrm{tc}(\mathbb{R}P^{2^k}) = 2^{k+1} - 1$ whereas $\mathrm{tc}^{\mathrm{eff}}(S^{2^k}) =
+2^k + 1$ for every $k \ge 1$).
+
+\begin{table}[ht]
+\centering
+\caption{Reduced motion-planning invariants of $S^n$ and $\mathbb{R}P^n$ for $1 \le n \le 8$.}
+\label{tab:cmp}
+\begin{tabular}{ccccc}
+\hline
+$n$ & $\mathrm{tc}(S^n)$ & $\mathrm{tc}^{\mathbb{Z}_2,2}(S^n)$ & $\mathrm{tc}^{\mathrm{eff},\mathbb{Z}_2}(S^n)$ & $\mathrm{tc}(\mathbb{R}P^n)$ \\
+\hline
+$1$ & $1$ & $1$ & $1$ & $1$ \\
+$2$ & $2$ & $1$ & $3$ & $3$ \\
+$3$ & $1$ & $1$ & $3$ & $3$ \\
+$4$ & $2$ & $1$ & $5$ & $7$ \\
+$5$ & $1$ & $1$ & $6$ & $7$ \\
+$6$ & $2$ & $1$ & $7$ & $7$ \\
+$7$ & $1$ & $1$ & $7$ & $7$ \\
+$8$ & $2$ & $1$ & $9$ & $15$ \\
+\hline
+\end{tabular}
+\end{table}
+
+Determining $\mathrm{tc}^{\mathrm{eff},G}(X)$ for more general finite and compact Lie
+group actions, such as cyclic lens-space actions on odd spheres and non-free orthogonal actions,
+remains an active direction for further investigation.
+
+\section{Formal verification in Lean}\label{sec:lean}
+
+The entire proof is formalized in \texttt{Arxiv210207249.lean} on top of Mathlib using only the three
+standard Lean axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. The public namespace \texttt{Arxiv210207249} exports the following six declarations:
+
+\begin{itemize}
+\item \leandecl{Arxiv210207249.Sphere}{Arxiv210207249.lean}{7485}: the unit Euclidean $n$-sphere in
+$\mathbb{R}^{n+1}$.
+\item \leandecl{Arxiv210207249.antipodal}{Arxiv210207249.lean}{7488}: the antipodal orbit equivalence relation
+identifying $x$ and $y$ when $x = y$ or $x = -y$.
+\item \leandecl{Arxiv210207249.Orbit}{Arxiv210207249.lean}{7501}: the quotient space
+$\mathbb{R}P^n = S^n / \{\pm 1\}$.
+\item \leandecl{Arxiv210207249.HasPlanner}{Arxiv210207249.lean}{7504}: existence of a cover of
+$S^n \times \mathbb{R}P^n$ by $r + 1$ open sets carrying continuous path selectors satisfying \eqref{eq:1}.
+\item \leandecl{Arxiv210207249.hasPlanner\_self\_iff}{Arxiv210207249.lean}{7514}: formalization of Theorem~\ref{thm:char},
+characterizing $n \in \{1, 3, 7\}$ among all $n \ge 1$ by \texttt{HasPlanner n n}.
+\item \leandecl{Arxiv210207249.arxiv\_2102\_07249}{Arxiv210207249.lean}{7527}: formalization of Theorem~\ref{thm:main},
+establishing that \texttt{n + if n = 1 \textbackslash\{\}/ n = 3 \textbackslash\{\}/ n = 7 then 0 else 1} is the least \texttt{r} satisfying
+\texttt{HasPlanner n r} for every \texttt{n >= 1}.
+\end{itemize}
+
+\begin{thebibliography}{99}
+
+\bibitem{bib1}
+J.~F. Adams, \emph{On the non-existence of elements of Hopf invariant one},
+Ann. of Math. (2) \textbf{72} (1960), no.~1, 20--104.
+\url{https://doi.org/10.2307/1970147}
+
+\bibitem{bib2}
+J.~F. Adams and M.~F. Atiyah, \emph{$K$-theory and the Hopf invariant},
+Quart. J. Math. Oxford Ser. (2) \textbf{17} (1966), no.~1, 31--38.
+\url{https://doi.org/10.1093/qmath/17.1.31}
+
+\bibitem{bib3}
+M.~F. Atiyah, \emph{Power operations in $K$-theory},
+Quart. J. Math. Oxford Ser. (2) \textbf{17} (1966), no.~1, 165--193.
+\url{https://doi.org/10.1093/qmath/17.1.165}
+
+\bibitem{bib4}
+M.~Atiyah and R.~Bott, \emph{On the periodicity theorem for complex vector bundles},
+Acta Math. \textbf{112} (1964), 229--247.
+\url{https://doi.org/10.1007/BF02391772}
+
+\bibitem{bib5}
+Z.~B\l{}aszczyk and M.~Kaluba, \emph{Effective topological complexity of spaces with symmetries},
+Publ. Mat. \textbf{62} (2018), no.~1, 55--74.
+\url{https://doi.org/10.5565/PUBLMAT6211803}
+
+\bibitem{bib6}
+K.~Borsuk, \emph{Drei S\"atze \"uber die $n$-dimensionale euklidische Sph\"are},
+Fund. Math. \textbf{20} (1933), 177--190.
+\url{https://doi.org/10.4064/fm-20-1-177-190}
+
+\bibitem{bib7}
+R.~Bott, \emph{The stable homotopy of the classical groups},
+Ann. of Math. (2) \textbf{70} (1959), no.~2, 313--337.
+\url{https://doi.org/10.2307/1970106}
+
+\bibitem{bib8}
+R.~Bott and J.~Milnor, \emph{On the parallelizability of the spheres},
+Bull. Amer. Math. Soc. \textbf{64} (1958), no.~3, 87--89.
+\url{https://doi.org/10.1090/S0002-9904-1958-10166-4}
+
+\bibitem{bib9}
+N.~Cadavid-Aguilar, J.~Gonz\'alez, B.~Guti\'errez, and C.~A. Ipanaqu\'e-Zapata,
+\emph{Effectual topological complexity},
+J. Topol. Anal. \textbf{16} (2024), no.~1, 53--70 (preprint \texttt{arXiv:2102.07249}).
+\url{https://doi.org/10.1142/S1793525321500618}
+
+\bibitem{bib10}
+M.~Farber, \emph{Topological complexity of motion planning},
+Discrete Comput. Geom. \textbf{29} (2003), no.~2, 211--221.
+\url{https://doi.org/10.1007/s00454-002-0760-9}
+
+\bibitem{bib11}
+M.~Farber, S.~Tabachnikov, and S.~Yuzvinsky,
+\emph{Topological robotics: motion planning in projective spaces},
+Int. Math. Res. Not. \textbf{2003} (2003), no.~34, 1853--1870.
+\url{https://doi.org/10.1155/S1073792803210035}
+
+\bibitem{bib12}
+M.~A. Kervaire, \emph{Non-parallelizability of the $n$-sphere for $n > 7$},
+Proc. Natl. Acad. Sci. U.S.A. \textbf{44} (1958), no.~3, 280--283.
+\url{https://doi.org/10.1073/pnas.44.3.280}
+
+\bibitem{bib13}
+J.~Milnor, \emph{Some consequences of a theorem of Bott},
+Ann. of Math. (2) \textbf{68} (1958), no.~2, 444--449.
+\url{https://doi.org/10.2307/1970255}
+
+\bibitem{bib14}
+A.~Sard, \emph{The measure of the critical values of differentiable maps},
+Bull. Amer. Math. Soc. \textbf{48} (1942), no.~12, 883--890.
+\url{https://doi.org/10.1090/S0002-9904-1942-07811-6}
+
+\bibitem{bib15}
+R.~G. Swan, \emph{Vector bundles and projective modules},
+Trans. Amer. Math. Soc. \textbf{105} (1962), no.~2, 264--277.
+\url{https://doi.org/10.1090/S0002-9947-1962-0143225-6}
+
+\end{thebibliography}
+
+\end{document}

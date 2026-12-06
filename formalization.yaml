@@ -1,0 +1,155 @@
+version: "v0.4"
+
+project:
+  name: "arxiv-2102-07249"
+  description: >-
+    Lean 4 formalization of the effectual topological complexity of all antipodal spheres S^n
+    (n >= 1), proving the conjecture of Cadavid-Aguilar, Gonzalez, Gutierrez, and Ipanaque-Zapata
+    (arXiv:2102.07249; J. Topol. Anal. 16 (2024), 53-70, Section 5): the least r admitting an
+    (r + 1)-set open effectual motion planner on S^n equals n for n in {1, 3, 7} and n + 1
+    otherwise, via self-contained complex K-theory, Bott periodicity, Adams operations, and the
+    Adams-Atiyah Hopf invariant one theorem.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv:
+    - "math.AT"
+  msc2020:
+    - "55M30"
+    - "55N15"
+    - "55Q25"
+    - "55R25"
+    - "68T40"
+
+sources:
+  - id: "proof-paper"
+    type: "original-proof"
+    title: "Effectual Topological Complexity of Antipodal Spheres"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    year: 2026
+    relationship: "other"
+    author_endorsement: "participated"
+    notes: >-
+      Exposition and complete proof included in paper/arxiv_2102_07249.tex and
+      paper/arxiv_2102_07249.pdf.
+  - id: "cggi-2024"
+    type: "journal-article"
+    title: "Effectual topological complexity"
+    authors:
+      - "Natalia Cadavid-Aguilar"
+      - "Jesus Gonzalez"
+      - "Barbara Gutierrez"
+      - "Cesar A. Ipanaque-Zapata"
+    year: 2024
+    doi: "10.1142/S1793525321500618"
+    arxiv: "2102.07249"
+    url: "https://arxiv.org/abs/2102.07249"
+    relationship: "background"
+    author_endorsement: "not-contacted"
+    notes: >-
+      Introduces effectual topological complexity (in the reduced sectional category convention),
+      constructs (n + 1)-set planners for n in {1, 3, 7} and (n + 2)-set planners for all n >= 1,
+      and conjectures their optimality in Section 5.
+  - id: "adams-1960"
+    type: "journal-article"
+    title: "On the non-existence of elements of Hopf invariant one"
+    authors:
+      - "J. F. Adams"
+    year: 1960
+    doi: "10.2307/1970147"
+    url: "https://doi.org/10.2307/1970147"
+    relationship: "background"
+    author_endorsement: "not-contacted"
+    notes: >-
+      Original resolution of the Hopf invariant one problem characterizing dimensions 2, 4, and 8.
+  - id: "adams-atiyah-1966"
+    type: "journal-article"
+    title: "K-theory and the Hopf invariant"
+    authors:
+      - "J. F. Adams"
+      - "M. F. Atiyah"
+    year: 1966
+    doi: "10.1093/qmath/17.1.31"
+    url: "https://doi.org/10.1093/qmath/17.1.31"
+    relationship: "background"
+    author_endorsement: "not-contacted"
+    notes: >-
+      K-theoretic proof of the Hopf invariant one theorem via Adams operations psi^2 and psi^3,
+      formalized from scratch with cyclic-tensor Adams operations and Atiyah-Bott periodicity.
+
+status:
+  scope: >-
+    Complete axiom-free proof of the sphere effectual topological complexity conjecture for every
+    n >= 1, including the characterization of n in {1, 3, 7} as the unique positive dimensions
+    admitting an (n + 1)-set open effectual motion planner on S^n, self-contained complex K-theory
+    with Bott periodicity and Adams operations psi^2 and psi^3, the Adams-Atiyah Hopf invariant one
+    theorem, analytic odd K-degree via C^1 Sard regularity, a twisted bidegree obstruction, and
+    explicit geodesic and Cayley-Dickson motion planners.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms:
+    - "propext"
+    - "Classical.choice"
+    - "Quot.sound"
+
+automation:
+  methods:
+    - method: "agent"
+      models:
+        - "Gemini"
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: >-
+        Gemini multi-agent system performing mathematical proof discovery, Lean 4 formalization,
+        independent kernel and comparator verification, and companion AMS LaTeX paper authoring.
+      cost:
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: >-
+        Problem sourced from Section 5 of Cadavid-Aguilar, Gonzalez, Gutierrez, and Ipanaque-Zapata
+        (arXiv:2102.07249; J. Topol. Anal. 16 (2024), 53-70); formalized from first principles
+        without sorry, decide tactic, native_decide, heartbeat overrides, or custom axioms, and
+        audited independently.
+  spend_usd: "not tracked"
+  notes: >-
+    Human author directed problem selection, prior-art verification, and submission review; Gemini
+    agents developed the proofs and Lean 4 formalization in Arxiv210207249.lean and prepared
+    paper/arxiv_2102_07249.tex.
+
+fidelity:
+  divergences: >-
+    None. All definitions directly encode the unit sphere S^n in EuclideanSpace R (Fin (n + 1)),
+    the antipodal orbit quotient S^n / {+1, -1}, and continuous local sections of the effectual
+    evaluation map on finite open covers in the reduced sectional category convention of
+    Cadavid-Aguilar, Gonzalez, Gutierrez, and Ipanaque-Zapata (2021/2024), without unformalized
+    topological prerequisites.
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: >-
+    Independently checked against Challenge.lean using lean4export and comparator, audited with
+    leanchecker, and built with warningAsError and the Mathlib standard linter set enabled.
+
+alignment:
+  statements:
+    - source: "Theorem 1.2 (Characterization of n in {1, 3, 7})"
+      lean: "Arxiv210207249.hasPlanner_self_iff"
+      module: "Arxiv210207249"
+      status: "proved"
+      note: >-
+        For every n >= 1, HasPlanner n n holds if and only if n in {1, 3, 7}.
+    - source: "Theorem 1.1 (Effectual Topological Complexity of Antipodal Spheres, arXiv:2102.07249 Sec. 5)"
+      lean: "Arxiv210207249.arxiv_2102_07249"
+      module: "Arxiv210207249"
+      status: "proved"
+      note: >-
+        For every n >= 1, IsLeast {r : Nat | HasPlanner n r} equals n if n in {1, 3, 7} and n + 1
+        otherwise.
