@@ -2515,7 +2515,7 @@ private lemma grPrj_dual {m : ℕ} {M N : SqMat m} (hMN : M * N = 1) (hNM : N * 
     exact congr_fun (congr_fun h2 i) a
 private lemma continuous_grInc {m : ℕ} (b : Bool) {M : Y → SqMat m} (hM : Continuous M) : Continuous
     fun y => grInc b (M y) := continuous_matrix fun i _ => by
-  dsimp [grInc, colJoin]; cases finSumFinEquiv.symm i <;> cases b <;> dsimp <;> fun_prop
+  dsimp [grInc, colJoin]; cases finSumFinEquiv.symm i <;> cases b <;> dsimp [cond] <;> fun_prop
 private lemma continuous_grPrj {m : ℕ} (b : Bool) {M : Y → SqMat m} (hM : Continuous M) : Continuous
     fun y => grPrj b (M y) := by
   have hc : Continuous fun y => (M y)ᴴ :=
@@ -5531,7 +5531,7 @@ private lemma hAtt_slice {m : ℕ} (hm : 1 ≤ m) (g : C(Sph (2 * m - 1) × Sph 
             (hemiMap_castSucc m sgn hsgn d ⟨l.1, hl2⟩),
         show sqrt (1 - (‖pr.1.2.1‖ ^ 2 - ‖pr.1.1.1‖ ^ 2) ^ 2) = r from rfl, hrd]
       change _ = ‖d.1‖⁻¹ * d.1 ⟨l.1, hl2⟩; field_simp [hd0, left_ne_zero_of_mul (hrd ▸ hr)]]
-  cases pos <;> dsimp [pr] <;> rw [hu₀s]
+  cases pos <;> dsimp [pr, cond] <;> rw [hu₀s]
 private lemma hopfX_kernel {m : ℕ} (att : C(hBdry (2 * m), Sph (2 * m)))
     (qX : C(HopfX att, Sph (2 * (2 * m))))
     (eXA : ColPt (HopfX att) (Set.range (hInSph att)) ≃ₜ Sph (2 * (2 * m)))
@@ -5729,7 +5729,7 @@ private lemma odd_bideg {m : ℕ} (hm : 1 ≤ m) (g : C(Sph (2 * m - 1) × Sph (
     hopfX_qX_inj att ePC hePCb qX hqXS hqXC hc
   have hker := hopfX_kernel att qX eXA heXAm heXAb
   let sl (pos : Bool) : C(EDisk (2 * m), HopfX att) :=
-    jC.comp ⟨fun d => cond pos (d, u₀) (u₀, d), by cases pos <;> dsimp <;> fun_prop⟩
+    jC.comp ⟨fun d => cond pos (d, u₀) (u₀, d), by cases pos <;> dsimp [cond] <;> fun_prop⟩
   have hsl (pos : Bool) : sl pos = jS.comp ((oSusp hm (cond pos f₁ f₂)).comp
       (hemiMap m (cond pos 1 (-1)) (by cases pos <;> norm_num))) := ext fun d =>
       have hbp : cond pos (d, u₀) (u₀, d) ∈ hBdry (2 * m) := by
@@ -6918,7 +6918,7 @@ private lemma odd_of_planner {n r : ℕ} (hp : HasPlannerPriv n r) : ∃ (g : C(
     fun s i p h => (hdp s i p).mp <| by
       have h1 : 0 < cond s 1 (-1 : ℝ) * F i p := by
         simpa [mul_assoc, div_mul_cancel₀ _ (hNp p).ne'] using mul_pos h (hNp p)
-      cases s <;> dsimp [F] at h1 <;> linarith [infDist_nonneg (x := p) (s := (W true i)ᶜ),
+      cases s <;> dsimp [F, cond] at h1 <;> linarith [infDist_nonneg (x := p) (s := (W true i)ᶜ),
         infDist_nonneg (x := p) (s := (W false i)ᶜ)],
     fun s i => ⟨⟨fun q => H i (⟨qO q.1.1, q.1.2.1⟩, q.2), by fun_prop⟩, fun _ => (hHend i _).1, fun
       w => w.2.2⟩⟩
